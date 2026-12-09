@@ -1,0 +1,724 @@
+{
+  "info": {
+    "_postman_id": "a7f3c8e1-4b2d-4c9a-9e12-8b7d6c5a4f30",
+    "name": "MiniShop API Collection",
+    "description": "# MiniShop REST API — Dokumentasi Postman\n\nCollection ini berisi seluruh endpoint **MiniShop Laravel REST API** (Autentikasi JWT, Toko Publik, dan Panel Admin).\n\n## Cara Penggunaan Cepat\n1. Pastikan server backend berjalan di `http://localhost:8000` (atau ubah variabel `base_url` pada tab **Variables**).\n2. Jalankan **Auth → Login Admin** terlebih dahulu untuk mendapatkan token JWT (otomatis tersimpan ke variabel `{{token}}`).\n3. Endpoint di folder **Shop (Public)** dapat langsung dijalankan tanpa login; variabel `{{product_id}}` dan `{{order_code}}` akan terisi otomatis.\n4. Endpoint di folder **Admin - Products** dan **Admin - Orders** otomatis menggunakan `{{token}}`, `{{admin_product_id}}`, dan `{{admin_order_id}}`.\n\n## Variabel Collection\n- `base_url`: URL dasar API (`http://localhost:8000/api`)\n- `token`: Token JWT admin (terisi otomatis setelah Login Admin)\n- `product_id`: ID produk untuk detail produk & checkout\n- `order_code`: Kode pesanan hasil checkout (mis. `MS-20260816-001`)\n- `admin_product_id`: ID produk untuk operasi edit & hapus admin\n- `admin_order_id`: ID pesanan untuk melihat detail & ubah status admin",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000/api",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "product_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "order_code",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "admin_product_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "admin_order_id",
+      "value": "1",
+      "type": "string"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.request.headers.upsert({ key: 'Accept', value: 'application/json' });",
+          "",
+          "const url = pm.request.url.toString();",
+          "const needsAuth = url.includes('/admin/') || url.includes('/auth/me') || url.includes('/auth/logout');",
+          "if (needsAuth && !pm.collectionVariables.get('token')) {",
+          "    console.warn('Peringatan: variabel `token` masih kosong. Jalankan Auth -> Login Admin terlebih dahulu.');",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "description": "Endpoint autentikasi admin menggunakan JWT (`auth:api`). Jalankan **Login Admin** untuk mengisi variabel `{{token}}` secara otomatis.",
+      "item": [
+        {
+          "name": "Login Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code adalah 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const json = pm.response.json();",
+                  "if (json && json.token) {",
+                  "    pm.collectionVariables.set('token', json.token);",
+                  "    console.log('Token JWT berhasil disimpan ke variabel `token`.');",
+                  "}",
+                  "",
+                  "pm.test('Response berisi token JWT dan data user', function () {",
+                  "    pm.expect(json).to.have.property('token');",
+                  "    pm.expect(json).to.have.property('user');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@minishop.id\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "Melakukan login admin menggunakan email dan kata sandi (default seeder: `admin@minishop.id` / `password123`).\n\n**Otomatisasi Script:**\n- Menyimpan `response.token` ke variabel collection `{{token}}`."
+          }
+        },
+        {
+          "name": "Get Current Admin (Me)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code adalah 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/auth/me",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "me"]
+            },
+            "description": "Mengambil data profil admin yang sedang login berdasarkan token JWT (`Authorization: Bearer {{token}}`)."
+          }
+        },
+        {
+          "name": "Logout Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code adalah 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.collectionVariables.unset('token');",
+                  "console.log('Token JWT dihapus dari variabel `token`.');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/auth/logout",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "logout"]
+            },
+            "description": "Menonaktifkan (invalidate) token JWT yang sedang aktif.\n\n**Otomatisasi Script:**\n- Menghapus nilai variabel collection `{{token}}` setelah logout berhasil."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Shop (Public)",
+      "description": "Endpoint publik untuk halaman katalog produk, detail produk, checkout pesanan, dan invoice pelanggan.",
+      "item": [
+        {
+          "name": "List Products (Catalog)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code adalah 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const json = pm.response.json();",
+                  "const list = Array.isArray(json.data) ? json.data : (Array.isArray(json) ? json : []);",
+                  "if (list.length > 0 && list[0].id !== undefined) {",
+                  "    pm.collectionVariables.set('product_id', String(list[0].id));",
+                  "    console.log('product_id disimpan:', list[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/products",
+              "host": ["{{base_url}}"],
+              "path": ["products"],
+              "query": [
+                {
+                  "key": "category",
+                  "value": "Fashion",
+                  "description": "Filter kategori: Semua | Fashion | Elektronik | Makanan | Aksesoris",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "Kaos",
+                  "description": "Kata kunci pencarian nama/kategori/deskripsi produk",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Mengambil seluruh daftar produk untuk ditampilkan pada halaman Katalog.\n\n**Otomatisasi Script:**\n- Menyimpan ID produk pertama ke variabel `{{product_id}}` untuk digunakan di endpoint Detail Produk dan Checkout."
+          }
+        },
+        {
+          "name": "Get Product Detail",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code adalah 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/products/{{product_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["products", "{{product_id}}"]
+            },
+            "description": "Mengambil detail lengkap satu produk berdasarkan `{{product_id}}` untuk ditampilkan pada modal Detail Produk."
+          }
+        },
+        {
+          "name": "Create Order (Checkout)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code adalah 201 atau 200', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "});",
+                  "",
+                  "const json = pm.response.json();",
+                  "const order = json.data ?? json;",
+                  "const code = order.order_code ?? order.id;",
+                  "if (code) {",
+                  "    const normalized = String(code).replace(/^#/, '');",
+                  "    pm.collectionVariables.set('order_code', normalized);",
+                  "    console.log('order_code disimpan:', normalized);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Nadia Putri\",\n  \"phone\": \"081234567890\",\n  \"address\": \"Jl. Melati No. 12, Bandung 40123\",\n  \"items\": [\n    {\n      \"product_id\": \"{{product_id}}\",\n      \"quantity\": 1\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/orders",
+              "host": ["{{base_url}}"],
+              "path": ["orders"]
+            },
+            "description": "Membuat pesanan baru (checkout), memvalidasi nomor telepon minimal 10 digit serta ketersediaan stok secara atomik, dan mengurangi stok produk.\n\n**Otomatisasi Script:**\n- Menyimpan `order_code` dari response ke variabel `{{order_code}}` untuk dipakai di endpoint Invoice."
+          }
+        },
+        {
+          "name": "Get Order by Code (Invoice)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code adalah 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/orders/{{order_code}}",
+              "host": ["{{base_url}}"],
+              "path": ["orders", "{{order_code}}"]
+            },
+            "description": "Mengambil ringkasan pesanan berdasarkan `{{order_code}}` untuk ditampilkan pada halaman Konfirmasi / Invoice (`/invoice`)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin - Products",
+      "description": "Endpoint pengelolaan produk di panel admin (wajib JWT Bearer Token).",
+      "item": [
+        {
+          "name": "List Admin Products",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code adalah 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const json = pm.response.json();",
+                  "const list = Array.isArray(json.data) ? json.data : [];",
+                  "if (list.length > 0 && list[0].id !== undefined) {",
+                  "    pm.collectionVariables.set('admin_product_id', String(list[0].id));",
+                  "    console.log('admin_product_id disimpan:', list[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/admin/products?page=1&per_page=6",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "products"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "Nomor halaman pagination"
+                },
+                {
+                  "key": "per_page",
+                  "value": "6",
+                  "description": "Jumlah item per halaman"
+                },
+                {
+                  "key": "search",
+                  "value": "Kaos",
+                  "description": "Cari produk berdasarkan nama atau kategori",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Mengambil daftar produk admin beserta metadata pagination dan statistik stok (`total_products`, `low_stock`, `out_of_stock`).\n\n**Otomatisasi Script:**\n- Menyimpan ID produk pertama ke `{{admin_product_id}}`."
+          }
+        },
+        {
+          "name": "Create Product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code adalah 201 atau 200', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "});",
+                  "",
+                  "const json = pm.response.json();",
+                  "const created = json.data ?? json;",
+                  "if (created && created.id !== undefined) {",
+                  "    pm.collectionVariables.set('admin_product_id', String(created.id));",
+                  "    console.log('admin_product_id baru disimpan:', created.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "name",
+                  "value": "Jaket Denim Kaze",
+                  "description": "Nama produk (wajib)",
+                  "type": "text"
+                },
+                {
+                  "key": "category",
+                  "value": "Fashion",
+                  "description": "Kategori: Fashion | Elektronik | Makanan | Aksesoris",
+                  "type": "text"
+                },
+                {
+                  "key": "price",
+                  "value": "249000",
+                  "description": "Harga dalam Rupiah (> 0)",
+                  "type": "text"
+                },
+                {
+                  "key": "stock",
+                  "value": "8",
+                  "description": "Jumlah stok (>= 0)",
+                  "type": "text"
+                },
+                {
+                  "key": "short_description",
+                  "value": "Jaket denim kasual nyaman dipakai.",
+                  "description": "Deskripsi singkat untuk kartu katalog",
+                  "type": "text"
+                },
+                {
+                  "key": "description",
+                  "value": "Jaket denim katun tebal dengan jahitan rapi untuk aktivitas harian.",
+                  "description": "Deskripsi lengkap untuk modal Detail Produk",
+                  "type": "text"
+                },
+                {
+                  "key": "image",
+                  "type": "file",
+                  "src": "",
+                  "description": "File gambar opsional (jpg, jpeg, png, webp maks 2MB)",
+                  "disabled": true
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/products",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "products"]
+            },
+            "description": "Menambahkan produk baru menggunakan `multipart/form-data` (mendukung upload gambar opsional).\n\n**Otomatisasi Script:**\n- Menyimpan ID produk yang baru dibuat ke `{{admin_product_id}}` agar langsung bisa diuji pada endpoint Update dan Delete."
+          }
+        },
+        {
+          "name": "Update Product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code adalah 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Jaket Denim Kaze (Updated)\",\n  \"category\": \"Fashion\",\n  \"price\": 259000,\n  \"stock\": 10,\n  \"short_description\": \"Jaket denim kasual edisi terbaru.\",\n  \"description\": \"Jaket denim katun tebal dengan jahitan rapi untuk aktivitas harian.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/products/{{admin_product_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "products", "{{admin_product_id}}"]
+            },
+            "description": "Memperbarui data produk berdasarkan `{{admin_product_id}}`. Jika ingin mengganti gambar menggunakan `multipart/form-data`, kirim via `POST` dengan menambahkan field `_method=PUT`."
+          }
+        },
+        {
+          "name": "Delete Product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code adalah 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.collectionVariables.unset('admin_product_id');",
+                  "console.log('admin_product_id dihapus setelah produk berhasil dihapus.');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/admin/products/{{admin_product_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "products", "{{admin_product_id}}"]
+            },
+            "description": "Menghapus produk berdasarkan `{{admin_product_id}}`.\n\n**Otomatisasi Script:**\n- Menghapus nilai variabel `{{admin_product_id}}` setelah penghapusan berhasil."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin - Orders",
+      "description": "Endpoint pengelolaan pesanan pelanggan di panel admin (wajib JWT Bearer Token).",
+      "item": [
+        {
+          "name": "List Admin Orders",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code adalah 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const json = pm.response.json();",
+                  "const list = Array.isArray(json.data) ? json.data : [];",
+                  "if (list.length > 0 && list[0].id !== undefined) {",
+                  "    const orderId = String(list[0].id).replace(/^#/, '');",
+                  "    pm.collectionVariables.set('admin_order_id', orderId);",
+                  "    console.log('admin_order_id disimpan:', orderId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/admin/orders?page=1&per_page=6",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "orders"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "Nomor halaman pagination"
+                },
+                {
+                  "key": "per_page",
+                  "value": "6",
+                  "description": "Jumlah pesanan per halaman"
+                },
+                {
+                  "key": "search",
+                  "value": "Nadia",
+                  "description": "Cari pesanan berdasarkan kode pesanan atau nama pembeli",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Mengambil daftar pesanan pelanggan beserta pagination dan ringkasan statistik (`total_orders`, `processing`, `confirmed`).\n\n**Otomatisasi Script:**\n- Menyimpan ID pesanan pertama ke `{{admin_order_id}}`."
+          }
+        },
+        {
+          "name": "Get Admin Order Detail",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code adalah 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/admin/orders/{{admin_order_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "orders", "{{admin_order_id}}"]
+            },
+            "description": "Mengambil detail lengkap pesanan (informasi pembeli dan daftar item pesanan) berdasarkan `{{admin_order_id}}`."
+          }
+        },
+        {
+          "name": "Update Order Status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code adalah 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Diproses\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/orders/{{admin_order_id}}/status",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "orders", "{{admin_order_id}}", "status"]
+            },
+            "description": "Mengubah status pesanan berdasarkan `{{admin_order_id}}`. Nilai `status` yang valid: `Dikonfirmasi`, `Diproses`, `Dikirim`, atau `Dibatalkan`."
+          }
+        }
+      ]
+    }
+  ]
+}

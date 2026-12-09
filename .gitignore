@@ -1,0 +1,6 @@
+# Docker Environment
+compose.yaml
+!compose.example.yaml
+
+# Env files
+.env*
