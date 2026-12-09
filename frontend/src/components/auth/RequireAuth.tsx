@@ -1,8 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { Navigate } from "react-router-dom";
-import { TOKEN_STORAGE_KEY } from "@/lib/api";
-import { useShopStore } from "@/store/useShopStore";
+import { TOKEN_STORAGE_KEY, useShopStore } from "@/store/useShopStore";
 
 export function RequireAuth({ children }: { children: ReactNode }) {
   const adminUser = useShopStore((s) => s.adminUser);
@@ -13,13 +12,13 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!hasToken || adminUser) return;
-    let active = true;
-    void checkAdminSession().then((ok) => {
-      if (active) setSessionValid(ok);
-    });
-    return () => {
-      active = false;
-    };
+
+    async function verify() {
+      const ok = await checkAdminSession();
+      setSessionValid(ok);
+    }
+
+    void verify();
   }, [hasToken, adminUser, checkAdminSession]);
 
   if (!hasToken || sessionValid === false) {

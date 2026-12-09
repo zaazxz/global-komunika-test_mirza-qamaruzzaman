@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import axios from "axios";
 import { AlertTriangle, Box, Minus, Plus, ShoppingBag, X } from "lucide-react";
 import { ShopNavbar } from "@/components/shop/ShopNavbar";
 import { Badge } from "@/components/ui/Badge";
 import { ProductMedia } from "@/components/ui/ProductMedia";
-import { fetchCatalogProducts } from "@/lib/api";
-import { useShopStore } from "@/store/useShopStore";
+import { API_URL, useShopStore } from "@/store/useShopStore";
 import type { Product, ProductCategory } from "@/types/types";
 import { formatRupiah, getStockBadge } from "@/utils/format";
 
@@ -25,67 +25,73 @@ export default function CatalogPage() {
   const syncCartWithProducts = useShopStore((s) => s.syncCartWithProducts);
 
   const [products, setProducts] = useState<Product[]>([]);
-  const [debouncedSearch, setDebouncedSearch] = useState(searchQuery);
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
   const [detailQty, setDetailQty] = useState(1);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearch(searchQuery);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [searchQuery]);
+    const timer = setTimeout(async () => {
+      try {
+        const params: Record<string, string> = {};
+        if (selectedCategory !== "Semua") params.category = selectedCategory;
+        if (searchQuery.trim()) params.search = searchQuery.trim();
 
-  const loadProducts = useCallback(async () => {
-    try {
-      const data = await fetchCatalogProducts({
-        category: selectedCategory,
-        search: debouncedSearch,
-      });
-      setProducts(data);
-      setHasError(false);
-      if (selectedCategory === "Semua" && !debouncedSearch.trim()) {
-        syncCartWithProducts(data);
-      }
-    } catch {
-      setHasError(true);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [selectedCategory, debouncedSearch, syncCartWithProducts]);
+        const res = await axios.get(`${API_URL}/products`, {
+          params,
+          headers: { Accept: "application/json" },
+        });
 
-  useEffect(() => {
-    let active = true;
-    fetchCatalogProducts({
-      category: selectedCategory,
-      search: debouncedSearch,
-    })
-      .then((data) => {
-        if (!active) return;
-        setProducts(data);
+        const rawList = res.data.data ?? [];
+        const mapped: Product[] = rawList.map(
+          (item: {
+            id: string | number;
+            name: string;
+            category: ProductCategory;
+            price: number | string;
+            stock: number | string;
+            short_description?: string | null;
+            description?: string | null;
+            image_url?: string | null;
+          }) => {
+            const desc =
+              item.short_description ?? "Produk pilihan berkualitas.";
+            return {
+              id: String(item.id),
+              name: item.name,
+              category: item.category,
+              price: Number(item.price),
+              stock: Number(item.stock),
+              shortDescription: desc,
+              description: item.description ?? desc,
+              imageUrl: item.image_url ?? null,
+            };
+          },
+        );
+
+        setProducts(mapped);
         setHasError(false);
-        if (selectedCategory === "Semua" && !debouncedSearch.trim()) {
-          syncCartWithProducts(data);
-        }
-      })
-      .catch(() => {
-        if (active) setHasError(true);
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [selectedCategory, debouncedSearch, syncCartWithProducts]);
 
-  const openDetail = (product: Product) => {
+        if (selectedCategory === "Semua" && !searchQuery.trim()) {
+          syncCartWithProducts(mapped);
+        }
+      } catch {
+        setHasError(true);
+      } finally {
+        setIsLoading(false);
+      }
+    }, 250);
+
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedCategory, searchQuery, reloadKey]);
+
+  function openDetail(product: Product) {
     setDetailProduct(product);
     setDetailQty(1);
-  };
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-[#F7F8FC]">
@@ -111,7 +117,7 @@ export default function CatalogPage() {
           </div>
         </section>
 
-        {/* Category Pills */}
+        {/* Filter Kategori */}
         <div className="flex flex-wrap items-center gap-2.5">
           {CATEGORIES.map((category) => {
             const active = selectedCategory === category;
@@ -132,7 +138,7 @@ export default function CatalogPage() {
           })}
         </div>
 
-        {/* Catalog Heading */}
+        {/* Judul Katalog */}
         <div className="flex items-center justify-between">
           <h2 className="text-2xl font-bold text-[#17192B]">Katalog produk</h2>
           {!isLoading && !hasError && products.length > 0 && (
@@ -142,7 +148,7 @@ export default function CatalogPage() {
           )}
         </div>
 
-        {/* Loading Skeleton / Error / Empty / Product List (Flexbox only, no grid) */}
+        {/* Loading Skeleton / Error / Empty / Daftar Produk (Flexbox only) */}
         {isLoading ? (
           <div className="flex flex-wrap gap-5">
             {Array.from({ length: 4 }, (_, idx) => idx).map((idx) => (
@@ -173,7 +179,10 @@ export default function CatalogPage() {
             </p>
             <button
               type="button"
-              onClick={() => void loadProducts()}
+              onClick={() => {
+                setIsLoading(true);
+                setReloadKey((k) => k + 1);
+              }}
               className="mt-1 flex h-10 items-center justify-center rounded-xl border border-[#E0E3EE] bg-white px-5 text-xs font-semibold text-[#17192B] hover:bg-[#F7F8FC]"
             >
               Coba lagi
@@ -267,7 +276,7 @@ export default function CatalogPage() {
         </div>
       </footer>
 
-      {/* Product Detail Modal */}
+      {/* Modal Detail Produk */}
       {detailProduct && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#17192B]/40 p-4 backdrop-blur-[1px]">
           <div

@@ -1,13 +1,6 @@
+import axios from "axios";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import {
-  TOKEN_STORAGE_KEY,
-  createOrderRequest,
-  fetchMeRequest,
-  loginRequest,
-  logoutRequest,
-  registerUnauthorizedHandler,
-} from "@/lib/api";
 import type {
   AdminUser,
   CartItem,
@@ -17,6 +10,10 @@ import type {
   ToastMessage,
 } from "@/types/types";
 
+export const API_URL =
+  import.meta.env.VITE_API_URL || "http://localhost:8000/api";
+export const TOKEN_STORAGE_KEY = "minishop_token";
+
 interface ShopState {
   cart: CartItem[];
   lastOrder: Order | null;
@@ -25,7 +22,6 @@ interface ShopState {
   isCartOpen: boolean;
   toasts: ToastMessage[];
   adminUser: AdminUser | null;
-  isAuthChecking: boolean;
 
   setSearchQuery: (query: string) => void;
   setSelectedCategory: (category: "Semua" | ProductCategory) => void;
@@ -66,7 +62,6 @@ export const useShopStore = create<ShopState>()(
       isCartOpen: false,
       toasts: [],
       adminUser: null,
-      isAuthChecking: false,
 
       setSearchQuery: (query) => set({ searchQuery: query }),
       setSelectedCategory: (category) => set({ selectedCategory: category }),
@@ -74,7 +69,8 @@ export const useShopStore = create<ShopState>()(
 
       addToCart: (product, quantity = 1) => {
         if (product.stock <= 0) return;
-        const { cart, pushToast } = get();
+
+        const cart = get().cart;
         const existing = cart.find((item) => item.product.id === product.id);
         const nextQty = Math.min(
           product.stock,
@@ -90,12 +86,10 @@ export const useShopStore = create<ShopState>()(
             ),
           });
         } else {
-          set({
-            cart: [...cart, { product, quantity: nextQty }],
-          });
+          set({ cart: [...cart, { product, quantity: nextQty }] });
         }
 
-        pushToast({
+        get().pushToast({
           type: "success",
           title: "Ditambahkan ke keranjang",
           description: `${product.name} (${nextQty})`,
@@ -103,88 +97,116 @@ export const useShopStore = create<ShopState>()(
       },
 
       updateCartQuantity: (productId, quantity) => {
-        const { cart } = get();
-        const current = cart.find((item) => item.product.id === productId);
-        if (!current) return;
+        const cart = get().cart;
+        const item = cart.find((c) => c.product.id === productId);
+        if (!item) return;
 
         if (quantity <= 0) {
-          set({
-            cart: cart.filter((item) => item.product.id !== productId),
-          });
+          set({ cart: cart.filter((c) => c.product.id !== productId) });
           return;
         }
 
-        const maxStock = Math.max(1, current.product.stock);
+        const maxStock = Math.max(1, item.product.stock);
         const clampedQty = Math.min(quantity, maxStock);
+
         set({
-          cart: cart.map((item) =>
-            item.product.id === productId
-              ? { ...item, quantity: clampedQty }
-              : item,
+          cart: cart.map((c) =>
+            c.product.id === productId ? { ...c, quantity: clampedQty } : c,
           ),
         });
       },
 
-      removeFromCart: (productId) =>
-        set((state) => ({
-          cart: state.cart.filter((item) => item.product.id !== productId),
-        })),
+      removeFromCart: (productId) => {
+        set({
+          cart: get().cart.filter((item) => item.product.id !== productId),
+        });
+      },
 
       clearCart: () => set({ cart: [] }),
 
       syncCartWithProducts: (products) => {
         if (products.length === 0) return;
-        const productMap = new Map(products.map((p) => [p.id, p]));
-        set((state) => ({
-          cart: state.cart
-            .map((item) => {
-              const fresh = productMap.get(item.product.id);
-              if (!fresh) return item;
-              return {
-                product: fresh,
-                quantity:
-                  fresh.stock > 0 ? Math.min(item.quantity, fresh.stock) : item.quantity,
-              };
-            })
-            .filter((item) => item.quantity > 0),
-        }));
+
+        const nextCart = get().cart.map((item) => {
+          const fresh = products.find((p) => p.id === item.product.id);
+          if (!fresh) return item;
+          return {
+            product: fresh,
+            quantity:
+              fresh.stock > 0
+                ? Math.min(item.quantity, fresh.stock)
+                : item.quantity,
+          };
+        });
+
+        set({ cart: nextCart });
       },
 
       setLastOrder: (order) => set({ lastOrder: order }),
 
       checkoutOrder: async (customer) => {
-        const { cart } = get();
+        const cart = get().cart;
         if (cart.length === 0) {
           return { ok: false, error: "Keranjang masih kosong" };
         }
 
         try {
-          const order = await createOrderRequest({
-            name: customer.name,
-            phone: customer.phone,
-            address: customer.address,
-            items: cart.map((item) => ({
-              product_id: Number(item.product.id),
-              quantity: item.quantity,
-            })),
-          });
+          const res = await axios.post(
+            `${API_URL}/orders`,
+            {
+              name: customer.name,
+              phone: customer.phone,
+              address: customer.address,
+              items: cart.map((item) => ({
+                product_id: Number(item.product.id),
+                quantity: item.quantity,
+              })),
+            },
+            { headers: { Accept: "application/json" } },
+          );
 
-          set({
-            lastOrder: order,
-            cart: [],
-          });
+          const raw = res.data.data;
+          const order: Order = {
+            id: String(raw.id),
+            orderCode: raw.order_code ?? String(raw.id),
+            customerName: raw.customer_name,
+            customerPhone: raw.customer_phone,
+            customerAddress: raw.customer_address,
+            total: Number(raw.total),
+            status: raw.status,
+            dateLabel: raw.date_label ?? "",
+            items: (raw.items ?? []).map(
+              (
+                item: {
+                  product_id?: string | number | null;
+                  name?: string;
+                  product_name?: string;
+                  category: ProductCategory;
+                  price: number | string;
+                  quantity: number | string;
+                  image_url?: string | null;
+                },
+                idx: number,
+              ) => ({
+                productId: item.product_id
+                  ? String(item.product_id)
+                  : `item-${idx}`,
+                name: item.name ?? item.product_name ?? "Produk",
+                category: item.category,
+                price: Number(item.price),
+                quantity: Number(item.quantity),
+                imageUrl: item.image_url ?? null,
+              }),
+            ),
 
-          return { ok: true, order };
-        } catch (err: unknown) {
-          const axiosErr = err as {
-            response?: {
-              data?: {
-                message?: string;
-                errors?: Record<string, string[]>;
-              };
-            };
           };
-          const respData = axiosErr?.response?.data;
+
+          set({ lastOrder: order, cart: [] });
+          return { ok: true, order };
+        } catch (err) {
+          const respData = axios.isAxiosError(err)
+            ? err.response?.data
+            : undefined;
           return {
             ok: false,
             error: respData?.message ?? "Gagal membuat pesanan. Coba lagi.",
@@ -194,9 +216,13 @@ export const useShopStore = create<ShopState>()(
       },
 
       loginAdmin: async (email, password) => {
-        const { token, user } = await loginRequest(email, password);
-        localStorage.setItem(TOKEN_STORAGE_KEY, token);
-        set({ adminUser: user });
+        const res = await axios.post(
+          `${API_URL}/auth/login`,
+          { email, password },
+          { headers: { Accept: "application/json" } },
+        );
+        localStorage.setItem(TOKEN_STORAGE_KEY, res.data.token);
+        set({ adminUser: res.data.user });
       },
 
       checkAdminSession: async () => {
@@ -205,23 +231,40 @@ export const useShopStore = create<ShopState>()(
           set({ adminUser: null });
           return false;
         }
-        set({ isAuthChecking: true });
+
         try {
-          const user = await fetchMeRequest();
-          set({ adminUser: user, isAuthChecking: false });
+          const res = await axios.get(`${API_URL}/auth/me`, {
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+          });
+          set({ adminUser: res.data });
           return true;
         } catch {
           localStorage.removeItem(TOKEN_STORAGE_KEY);
-          set({ adminUser: null, isAuthChecking: false });
+          set({ adminUser: null });
           return false;
         }
       },
 
       logoutAdmin: async () => {
+        const token = localStorage.getItem(TOKEN_STORAGE_KEY);
         try {
-          await logoutRequest();
+          if (token) {
+            await axios.post(
+              `${API_URL}/auth/logout`,
+              {},
+              {
+                headers: {
+                  Accept: "application/json",
+                  Authorization: `Bearer ${token}`,
+                },
+              },
+            );
+          }
         } catch {
-          // Ignore network/token errors during logout
+          // Abaikan error saat logout
         } finally {
           localStorage.removeItem(TOKEN_STORAGE_KEY);
           set({ adminUser: null });
@@ -235,18 +278,15 @@ export const useShopStore = create<ShopState>()(
 
       pushToast: (toast) => {
         const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-        set((state) => ({
-          toasts: [...state.toasts, { ...toast, id }],
-        }));
+        set({ toasts: [...get().toasts, { ...toast, id }] });
         setTimeout(() => {
           get().dismissToast(id);
         }, 3500);
       },
 
-      dismissToast: (id) =>
-        set((state) => ({
-          toasts: state.toasts.filter((t) => t.id !== id),
-        })),
+      dismissToast: (id) => {
+        set({ toasts: get().toasts.filter((t) => t.id !== id) });
+      },
     }),
     {
       name: "minishop-storage",
@@ -257,16 +297,3 @@ export const useShopStore = create<ShopState>()(
     },
   ),
 );
-
-registerUnauthorizedHandler(() => {
-  const state = useShopStore.getState();
-  state.clearAdminSession();
-  state.pushToast({
-    type: "error",
-    title: "Sesi berakhir",
-    description: "Silakan masuk kembali.",
-  });
-  if (window.location.pathname.startsWith("/admin")) {
-    window.location.href = "/login";
-  }
-});

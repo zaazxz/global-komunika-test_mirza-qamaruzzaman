@@ -50,11 +50,15 @@ class AdminProductController extends Controller
             'short_description' => 'nullable|string',
             'description' => 'nullable|string',
             'image' => 'nullable|image|max:2048',
+            'image_url' => 'nullable|url',
         ]);
 
         if ($request->hasFile('image')) {
             $data['image_path'] = $request->file('image')->store('products', 'public');
+        } elseif ($request->filled('image_url')) {
+            $data['image_path'] = $request->input('image_url');
         }
+        unset($data['image'], $data['image_url']);
 
         $data['short_description'] = $data['short_description'] ?? 'Produk pilihan berkualitas.';
         $data['description'] = $data['description'] ?? $data['short_description'];
@@ -79,6 +83,7 @@ class AdminProductController extends Controller
             'short_description' => 'nullable|string',
             'description' => 'nullable|string',
             'image' => 'nullable|image|max:2048',
+            'image_url' => 'nullable|url',
         ]);
 
         if ($request->hasFile('image')) {
@@ -86,7 +91,13 @@ class AdminProductController extends Controller
                 Storage::disk('public')->delete($product->image_path);
             }
             $data['image_path'] = $request->file('image')->store('products', 'public');
+        } elseif ($request->filled('image_url')) {
+            if ($product->image_path && ! str_starts_with($product->image_path, 'http')) {
+                Storage::disk('public')->delete($product->image_path);
+            }
+            $data['image_path'] = $request->input('image_url');
         }
+        unset($data['image'], $data['image_url']);
 
         $data['short_description'] = $data['short_description'] ?? $product->short_description;
         $data['description'] = $data['description'] ?? $data['short_description'];

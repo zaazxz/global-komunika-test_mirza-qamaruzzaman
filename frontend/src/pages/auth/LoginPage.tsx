@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import axios from "axios";
 import { AlertCircle, Box, Loader2, ShoppingBag } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useShopStore } from "@/store/useShopStore";
@@ -38,16 +39,8 @@ export default function LoginPage() {
     try {
       await loginAdmin(email.trim(), password);
       navigate("/admin/products");
-    } catch (err: unknown) {
-      const axiosErr = err as {
-        response?: {
-          data?: {
-            message?: string;
-            errors?: Record<string, string[]>;
-          };
-        };
-      };
-      const resp = axiosErr?.response?.data;
+    } catch (err) {
+      const resp = axios.isAxiosError(err) ? err.response?.data : undefined;
       if (resp?.errors) {
         setErrors({
           email: resp.errors.email?.[0],

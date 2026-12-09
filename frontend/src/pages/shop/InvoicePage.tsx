@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
+import axios from "axios";
 import { Check, Loader2 } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ShopNavbar } from "@/components/shop/ShopNavbar";
 import { ProductMedia } from "@/components/ui/ProductMedia";
-import { fetchOrderByCodeRequest } from "@/lib/api";
-import { useShopStore } from "@/store/useShopStore";
-import type { Order } from "@/types/types";
+import { API_URL, useShopStore } from "@/store/useShopStore";
+import type { Order, ProductCategory } from "@/types/types";
 import { formatRupiah } from "@/utils/format";
 
 export default function InvoicePage() {
@@ -25,22 +25,58 @@ export default function InvoicePage() {
 
   useEffect(() => {
     if (!codeParam || !needsFetch) return;
-    let active = true;
-    fetchOrderByCodeRequest(codeParam)
-      .then((fetched) => {
-        if (!active) return;
-        setOrder(fetched);
-        setLastOrder(fetched);
-      })
-      .catch(() => {
-        // Fallback to stored lastOrder if any
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
-      });
-    return () => {
-      active = false;
-    };
+
+    async function loadOrder() {
+      const normalized = codeParam!.replace(/^#/, "");
+      try {
+        const res = await axios.get(
+          `${API_URL}/orders/${encodeURIComponent(normalized)}`,
+          { headers: { Accept: "application/json" } },
+        );
+        const raw = res.data.data;
+        const mapped: Order = {
+          id: String(raw.id),
+          orderCode: raw.order_code ?? String(raw.id),
+          customerName: raw.customer_name,
+          customerPhone: raw.customer_phone,
+          customerAddress: raw.customer_address,
+          total: Number(raw.total),
+          status: raw.status,
+          dateLabel: raw.date_label ?? "",
+          items: (raw.items ?? []).map(
+            (
+              item: {
+                product_id?: string | number | null;
+                name?: string;
+                product_name?: string;
+                category: ProductCategory;
+                price: number | string;
+                quantity: number | string;
+                image_url?: string | null;
+              },
+              idx: number,
+            ) => ({
+              productId: item.product_id
+                ? String(item.product_id)
+                : `item-${idx}`,
+              name: item.name ?? item.product_name ?? "Produk",
+              category: item.category,
+              price: Number(item.price),
+              quantity: Number(item.quantity),
+              imageUrl: item.image_url ?? null,
+            }),
+          ),
+        };
+        setOrder(mapped);
+        setLastOrder(mapped);
+      } catch {
+        // Pakai lastOrder yang tersimpan jika ada
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    void loadOrder();
   }, [codeParam, needsFetch, setLastOrder]);
 
   const firstName = order?.customerName.split(" ")[0] || "Pelanggan";

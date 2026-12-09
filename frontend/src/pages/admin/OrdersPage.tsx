@@ -1,19 +1,21 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import axios from "axios";
 import { ChevronLeft, ChevronRight, Loader2, Search, X } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { Badge } from "@/components/ui/Badge";
 import { ProductMedia } from "@/components/ui/ProductMedia";
 import {
-  fetchAdminOrderDetail,
-  fetchAdminOrders,
-  updateAdminOrderStatus,
-} from "@/lib/api";
-import { useShopStore } from "@/store/useShopStore";
+  API_URL,
+  TOKEN_STORAGE_KEY,
+  useShopStore,
+} from "@/store/useShopStore";
 import type {
   Order,
   OrderStats,
   OrderStatus,
   PaginationMeta,
+  ProductCategory,
 } from "@/types/types";
 import { formatRupiah } from "@/utils/format";
 
@@ -29,8 +31,51 @@ const STATUS_BADGE: Record<
   Dibatalkan: "red",
 };
 
+interface RawOrder {
+  id: string | number;
+  order_code?: string;
+  customer_name: string;
+  customer_phone: string;
+  customer_address: string;
+  total: number | string;
+  status: OrderStatus;
+  date_label?: string;
+  items?: {
+    product_id?: string | number | null;
+    name?: string;
+    product_name?: string;
+    category: ProductCategory;
+    price: number | string;
+    quantity: number | string;
+    image_url?: string | null;
+  }[];
+}
+
+function formatOrderFromApi(raw: RawOrder): Order {
+  return {
+    id: String(raw.id),
+    orderCode: raw.order_code ?? String(raw.id),
+    customerName: raw.customer_name,
+    customerPhone: raw.customer_phone,
+    customerAddress: raw.customer_address,
+    total: Number(raw.total),
+    status: raw.status,
+    dateLabel: raw.date_label ?? "",
+    items: (raw.items ?? []).map((item, idx) => ({
+      productId: item.product_id ? String(item.product_id) : `item-${idx}`,
+      name: item.name ?? item.product_name ?? "Produk",
+      category: item.category,
+      price: Number(item.price),
+      quantity: Number(item.quantity),
+      imageUrl: item.image_url ?? null,
+    })),
+  };
+}
+
 export default function OrdersPage() {
+  const navigate = useNavigate();
   const pushToast = useShopStore((s) => s.pushToast);
+  const clearAdminSession = useShopStore((s) => s.clearAdminSession);
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [meta, setMeta] = useState<PaginationMeta>({
@@ -47,101 +92,125 @@ export default function OrdersPage() {
   const [isLoading, setIsLoading] = useState(true);
 
   const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearch(search);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [search]);
-
-  const loadOrders = useCallback(async () => {
-    try {
-      const res = await fetchAdminOrders({
-        search: debouncedSearch,
-        page,
-        perPage: PAGE_SIZE,
-      });
-      setOrders(res.orders);
-      setMeta(res.meta);
-      setStats(res.stats);
-    } catch {
+  function handleAuthError(err: unknown) {
+    if (axios.isAxiosError(err) && err.response?.status === 401) {
+      clearAdminSession();
       pushToast({
         type: "error",
-        title: "Gagal memuat pesanan",
-        description: "Periksa koneksi lalu coba lagi.",
+        title: "Sesi berakhir",
+        description: "Silakan masuk kembali.",
       });
-    } finally {
-      setIsLoading(false);
+      navigate("/login");
+      return true;
     }
-  }, [debouncedSearch, page, pushToast]);
+    return false;
+  }
 
   useEffect(() => {
-    let active = true;
-    fetchAdminOrders({
-      search: debouncedSearch,
-      page,
-      perPage: PAGE_SIZE,
-    })
-      .then((res) => {
-        if (!active) return;
-        setOrders(res.orders);
-        setMeta(res.meta);
-        setStats(res.stats);
-      })
-      .catch(() => {
-        if (active) {
+    const timer = setTimeout(async () => {
+      const token = localStorage.getItem(TOKEN_STORAGE_KEY);
+      try {
+        const res = await axios.get(`${API_URL}/admin/orders`, {
+          params: {
+            search: search.trim() || undefined,
+            page,
+            per_page: PAGE_SIZE,
+          },
+          headers: {
+            Accept: "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        const rawList: RawOrder[] = res.data.data ?? [];
+        setOrders(rawList.map(formatOrderFromApi));
+        setMeta({
+          currentPage: res.data.meta.current_page,
+          lastPage: res.data.meta.last_page,
+          perPage: res.data.meta.per_page,
+          total: res.data.meta.total,
+        });
+        setStats({
+          totalOrders: res.data.stats.total_orders,
+          processing: res.data.stats.processing,
+          confirmed: res.data.stats.confirmed,
+        });
+      } catch (err) {
+        if (!handleAuthError(err)) {
           pushToast({
             type: "error",
             title: "Gagal memuat pesanan",
             description: "Periksa koneksi lalu coba lagi.",
           });
         }
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [debouncedSearch, page, pushToast]);
+      } finally {
+        setIsLoading(false);
+      }
+    }, 250);
 
-  const handleOpenDetail = async (order: Order) => {
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, page, reloadKey]);
+
+  async function openDetail(order: Order) {
     setSelectedOrder(order);
+    const token = localStorage.getItem(TOKEN_STORAGE_KEY);
     try {
-      const fresh = await fetchAdminOrderDetail(order.id);
-      setSelectedOrder(fresh);
-    } catch {
-      // Keep existing row data if detail refresh fails
+      const res = await axios.get(
+        `${API_URL}/admin/orders/${encodeURIComponent(order.id)}`,
+        {
+          headers: {
+            Accept: "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+      setSelectedOrder(formatOrderFromApi(res.data.data));
+    } catch (err) {
+      handleAuthError(err);
     }
-  };
+  }
 
-  const handleStatusChange = async (orderId: string, newStatus: OrderStatus) => {
+  async function handleStatusChange(orderId: string, newStatus: OrderStatus) {
+    const token = localStorage.getItem(TOKEN_STORAGE_KEY);
     setIsUpdatingStatus(true);
     try {
-      const updated = await updateAdminOrderStatus(orderId, newStatus);
+      const res = await axios.patch(
+        `${API_URL}/admin/orders/${encodeURIComponent(orderId)}/status`,
+        { status: newStatus },
+        {
+          headers: {
+            Accept: "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+      const updated = formatOrderFromApi(res.data.data);
       setSelectedOrder(updated);
       pushToast({
         type: "success",
         title: "Status diperbarui",
         description: `Pesanan ${updated.orderCode} diubah ke ${newStatus}.`,
       });
-      await loadOrders();
-    } catch {
-      pushToast({
-        type: "error",
-        title: "Gagal mengubah status",
-        description: "Coba lagi beberapa saat.",
-      });
+      setReloadKey((k) => k + 1);
+    } catch (err) {
+      if (!handleAuthError(err)) {
+        pushToast({
+          type: "error",
+          title: "Gagal mengubah status",
+          description: "Coba lagi beberapa saat.",
+        });
+      }
     } finally {
       setIsUpdatingStatus(false);
     }
-  };
+  }
 
   const rangeStart =
     meta.total === 0 ? 0 : (meta.currentPage - 1) * meta.perPage + 1;
@@ -149,7 +218,7 @@ export default function OrdersPage() {
 
   return (
     <AdminLayout breadcrumb="Pesanan">
-      {/* Page Title */}
+      {/* Judul Halaman */}
       <div className="flex flex-col gap-1">
         <span className="text-xs font-bold tracking-wider text-[#4438CA] uppercase">
           MINISHOP / ADMIN
@@ -186,7 +255,7 @@ export default function OrdersPage() {
         </div>
       </div>
 
-      {/* Table Card */}
+      {/* Kartu Tabel */}
       <section className="flex flex-col rounded-2xl border border-[#E0E3EE] bg-white">
         <div className="flex flex-col gap-3 border-b border-[#E0E3EE] p-5 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="text-base font-bold text-[#17192B]">Daftar pesanan</h2>
@@ -246,7 +315,7 @@ export default function OrdersPage() {
                     <td className="px-5 py-4">
                       <button
                         type="button"
-                        onClick={() => void handleOpenDetail(order)}
+                        onClick={() => void openDetail(order)}
                         className="font-semibold text-[#4438CA] hover:underline"
                       >
                         {order.orderCode}
@@ -269,7 +338,7 @@ export default function OrdersPage() {
                     <td className="px-5 py-4">
                       <button
                         type="button"
-                        onClick={() => void handleOpenDetail(order)}
+                        onClick={() => void openDetail(order)}
                         className="flex h-9 items-center justify-center rounded-xl border border-[#E0E3EE] bg-white px-3.5 text-xs font-semibold text-[#17192B] hover:bg-[#F7F8FC]"
                       >
                         Detail
@@ -327,7 +396,7 @@ export default function OrdersPage() {
         </div>
       </section>
 
-      {/* Order Detail Drawer */}
+      {/* Drawer Detail Pesanan */}
       {selectedOrder && (
         <div className="fixed inset-0 z-40 flex justify-end bg-[#17192B]/40 backdrop-blur-[1px]">
           <div
