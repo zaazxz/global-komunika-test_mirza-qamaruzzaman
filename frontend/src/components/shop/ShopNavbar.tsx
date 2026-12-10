@@ -1,4 +1,4 @@
-import { Search, ShoppingBag } from "lucide-react";
+import { Search, ShieldCheck, ShoppingBag } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useShopStore } from "@/store/useShopStore";
 
@@ -45,21 +45,31 @@ export function ShopNavbar({ showCartButton = true }: ShopNavbarProps) {
           </label>
         </div>
 
-        {showCartButton && (
-          <button
-            type="button"
-            onClick={() => setCartOpen(true)}
-            className="order-2 flex h-11 shrink-0 items-center gap-2.5 rounded-xl border border-[#E0E3EE] bg-white px-4 text-sm font-semibold text-[#17192B] transition-colors hover:bg-[#F7F8FC] sm:order-3"
+        <div className="order-2 flex shrink-0 items-center gap-2 sm:order-3">
+          {showCartButton && (
+            <button
+              type="button"
+              onClick={() => setCartOpen(true)}
+              className="flex h-11 shrink-0 items-center gap-2.5 rounded-xl border border-[#E0E3EE] bg-white px-4 text-sm font-semibold text-[#17192B] transition-colors hover:bg-[#F7F8FC]"
+            >
+              <ShoppingBag className="h-4 w-4 text-[#555B73]" />
+              <span>Keranjang</span>
+              {totalItems > 0 && (
+                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#4438CA] px-1.5 text-xs font-semibold text-white">
+                  {totalItems}
+                </span>
+              )}
+            </button>
+          )}
+
+          <Link
+            to="/admin/products"
+            className="flex h-11 shrink-0 items-center gap-2 rounded-xl border border-[#E0E3EE] bg-white px-3.5 text-sm font-semibold text-[#555B73] transition-colors hover:bg-[#F7F8FC] hover:text-[#17192B]"
           >
-            <ShoppingBag className="h-4 w-4 text-[#555B73]" />
-            <span>Keranjang</span>
-            {totalItems > 0 && (
-              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#4438CA] px-1.5 text-xs font-semibold text-white">
-                {totalItems}
-              </span>
-            )}
-          </button>
-        )}
+            <ShieldCheck className="h-4 w-4 text-[#4438CA]" />
+            <span className="hidden sm:inline">Admin</span>
+          </Link>
+        </div>
       </div>
     </header>
   );

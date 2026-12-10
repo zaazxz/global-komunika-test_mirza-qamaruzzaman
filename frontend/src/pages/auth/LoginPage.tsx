@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import axios from "axios";
 import { AlertCircle, Box, Loader2, ShoppingBag } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useShopStore } from "@/store/useShopStore";
 
 export default function LoginPage() {
@@ -177,6 +177,13 @@ export default function LoginPage() {
               )}
             </button>
           </form>
+
+          <Link
+            to="/"
+            className="text-center text-xs font-medium text-[#555B73] hover:text-[#4438CA]"
+          >
+            ← Kembali ke Toko
+          </Link>
         </div>
       </section>
     </div>

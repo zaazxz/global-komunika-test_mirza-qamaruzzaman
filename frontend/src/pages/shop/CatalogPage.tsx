@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { AlertTriangle, Box, Minus, Plus, ShoppingBag, X } from "lucide-react";
+import { Link } from "react-router-dom";
 import { ShopNavbar } from "@/components/shop/ShopNavbar";
 import { Badge } from "@/components/ui/Badge";
 import { ProductMedia } from "@/components/ui/ProductMedia";
@@ -272,7 +273,15 @@ export default function CatalogPage() {
       <footer className="mt-auto border-t border-[#E0E3EE] bg-white">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-5 text-xs sm:px-6">
           <span className="font-bold text-[#17192B]">MiniShop</span>
-          <span className="text-[#555B73]">© 2026 MiniShop</span>
+          <div className="flex items-center gap-4 text-[#555B73]">
+            <Link
+              to="/admin/products"
+              className="font-medium text-[#4438CA] hover:underline"
+            >
+              Panel Admin
+            </Link>
+            <span>© 2026 MiniShop</span>
+          </div>
         </div>
       </footer>
 

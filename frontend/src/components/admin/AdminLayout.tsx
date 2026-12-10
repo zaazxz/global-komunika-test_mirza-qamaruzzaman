@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Box, LogOut, Menu, ReceiptText, ShoppingBag, X } from "lucide-react";
+import { Box, LogOut, Menu, ReceiptText, ShoppingBag, Store, X } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useShopStore } from "@/store/useShopStore";
 
@@ -75,7 +75,15 @@ export function AdminLayout({ breadcrumb, children }: AdminLayoutProps) {
         </div>
       </div>
 
-      <div className="border-t border-[#E0E3EE] pt-4">
+      <div className="flex flex-col gap-1 border-t border-[#E0E3EE] pt-4">
+        <Link
+          to="/"
+          onClick={() => setMobileMenuOpen(false)}
+          className="flex h-11 w-full items-center gap-3 rounded-xl px-3.5 text-sm font-medium text-[#555B73] transition-colors hover:bg-[#F7F8FC] hover:text-[#17192B]"
+        >
+          <Store className="h-4 w-4 shrink-0" />
+          <span>Lihat Katalog</span>
+        </Link>
         <button
           type="button"
           onClick={handleLogout}
