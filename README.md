@@ -50,7 +50,11 @@ composer install
 php artisan key:generate
 php artisan jwt:secret
 ```
-Pastikan konfigurasi database pada `backend/.env` sudah sesuai (default menggunakan SQLite di `database/database.sqlite`), lalu jalankan migrasi, seeder, dan storage link:
+Pilih salah satu konfigurasi database di `backend/.env`:
+- **Opsi 1 - SQLite (Default)**: tidak perlu server database tambahan, cukup pastikan `DB_CONNECTION=sqlite` (file `database/database.sqlite` otomatis dipakai).
+- **Opsi 2 - MySQL**: uncomment blok MySQL di `backend/.env` dan sesuaikan `DB_HOST` (`127.0.0.1` untuk lokal atau `mysql` jika memakai container di `development-network`), `DB_PORT=3306`, `DB_DATABASE=minishop-dev`, `DB_USERNAME`, serta `DB_PASSWORD`.
+
+Setelah itu, jalankan migrasi, seeder, dan storage link:
 ```bash
 php artisan migrate --seed
 php artisan storage:link
