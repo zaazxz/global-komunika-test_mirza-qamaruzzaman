@@ -15,7 +15,7 @@ MiniShop adalah aplikasi web e-commerce sederhana yang terdiri dari **Toko Onlin
 
 ### Panel Admin (JWT Auth)
 - **Login Admin (`/login`)**: Autentikasi berbasis JWT (`Authorization: Bearer <token>`).
-- **Kelola Produk (`/admin/products`)**: Statistik ringkas, pencarian, pagination, tambah/edit produk (mendukung upload gambar), dan hapus produk dengan modal konfirmasi serta notifikasi toast.
+- **Kelola Produk (`/admin/products`)**: Statistik ringkas, pencarian, pagination, tambah/edit produk (mendukung upload gambar atau URL gambar beserta preview langsung), dan hapus produk dengan modal konfirmasi serta notifikasi toast.
 - **Kelola Pesanan (`/admin/orders`)**: Statistik pesanan, pencarian berdasarkan ID/pembeli, pagination, drawer detail pesanan, dan pembaruan status pesanan (`Dikonfirmasi`, `Diproses`, `Dikirim`, `Dibatalkan`).
 
 ---
@@ -68,11 +68,16 @@ npm run dev
 ```
 Frontend berjalan di `http://localhost:5173`.
 
+> **Catatan `VITE_API_URL` (Tanpa Docker / Static Build):**
+> - Pada mode development lokal (`npm run dev`), `frontend/.env.example` sudah mengatur `VITE_API_URL=/api` dan `VITE_PROXY_TARGET=http://localhost:8000` sehingga request otomatis diteruskan oleh Vite proxy ke backend tanpa kendala CORS.
+> - Jika menggunakan hasil *static production build* (`npm run build` atau deploy terpisah ke Vercel/Netlify tanpa proxy `vite dev`), ubah `VITE_API_URL` menjadi URL backend langsung (contoh: `VITE_API_URL=http://localhost:8000/api` atau URL backend produksi).
+
 ### B. Menjalankan dengan Docker Compose
 ```bash
 cp compose.example.yaml compose.yaml
 docker compose up --build
 ```
+Konfigurasi frontend menggunakan `VITE_API_URL=/api` dengan Vite proxy (`VITE_PROXY_TARGET=http://global-komunika-be:8000` di Docker atau `http://localhost:8000` di lokal), sehingga aman dari kendala CORS baik lewat `localhost` maupun tunnel seperti `ngrok`.
 
 ### Akun Admin Default (Seeder)
 - **Email**: `admin@minishop.id`
@@ -107,8 +112,8 @@ Postman Collection tersedia di [`docs/postman/MiniShop.postman_collection.json`]
 | Method | Endpoint | Auth | Keterangan | Contoh Request / Response Singkat |
 | :--- | :--- | :--- | :--- | :--- |
 | `GET` | `/admin/products` | Bearer | List produk + pagination & stats | Res: `{"data":[...],"meta":{...},"stats":{"total_products":...,"low_stock":...,"out_of_stock":...}}` |
-| `POST` | `/admin/products` | Bearer | Tambah produk (`multipart/form-data`) | Field: `name`, `category`, `price`, `stock`, `short_description`, `description`, `image` |
-| `PUT` / `PATCH` | `/admin/products/{id}` | Bearer | Edit produk (gunakan `POST` + `_method=PUT` untuk upload file) | Res: `{"data":{...}}` |
+| `POST` | `/admin/products` | Bearer | Tambah produk (`multipart/form-data`) | Field: `name`, `category`, `price`, `stock`, `short_description`, `description`, `image` / `image_url` |
+| `PUT` / `PATCH` | `/admin/products/{id}` | Bearer | Edit produk (gunakan `POST` + `_method=PUT` untuk upload file) | Field sama seperti `POST`, mendukung `image` atau `image_url` |
 | `DELETE` | `/admin/products/{id}` | Bearer | Hapus produk | Res: `{"message":"Produk dihapus"}` |
 | `GET` | `/admin/orders` | Bearer | List pesanan + pagination & stats | Res: `{"data":[...],"meta":{...},"stats":{"total_orders":...,"processing":...,"confirmed":...}}` |
 | `GET` | `/admin/orders/{id}` | Bearer | Detail pesanan & item pembeli | Res: `{"data":{"order_code":"#MS-...","items":[...]}}` |
@@ -119,7 +124,11 @@ Postman Collection tersedia di [`docs/postman/MiniShop.postman_collection.json`]
 ## 5. Known Limitations
 
 1. **Belum Ada Payment Gateway & Integrasi Kurir**: Sesuai cakupan studi kasus, checkout langsung mencatat pesanan dengan ongkir `Gratis` tanpa integrasi pembayaran pihak ketiga.
-2. **Belum Ada Refresh Token Rotation**: Token JWT yang kedaluwarsa akan mengarahkan admin kembali ke halaman `/login` melalui interceptor `401`.
+2. **Belum Ada Refresh Token Rotation**: Token JWT yang kedaluwarsa akan otomatis menghapus sesi dan mengarahkan admin kembali ke halaman `/login` saat menerima respons `401`.
 3. **Cakupan Automated Test Terbatas**: Verifikasi saat ini berfokus pada TypeScript type-checking (`tsc -b`), production build (`vite build`), linting (`eslint`), serta pengujian manual/Postman; suite test end-to-end otomatis belum ditambahkan.
 4. **Halaman Register & Lupa Password**: Tidak disertakan karena akses admin menggunakan akun seeder yang telah ditentukan.
+5. **Clean Code & DRY (Don't Repeat Yourself)**: Karena keterbatasan waktu dan prioritas agar kode cepat dibaca, beberapa logika pemanggilan API (`axios`), mapping data, dan penanganan error `401` masih ditulis langsung di masing-masing halaman tanpa diekstrak ke service/helper terpusat.
+6. **Belum Ada Akun & Riwayat Pesanan Pembeli**: Pembeli melakukan *guest checkout* tanpa login; riwayat pesanan hanya dapat dipantau melalui panel admin atau tautan `/invoice?code=...`.
+7. **Proxy Development untuk Production Build**: Pengaturan `VITE_API_URL=/api` mengandalkan proxy `vite dev` untuk menghindari CORS saat pengembangan lokal maupun via `ngrok`; untuk deployment static frontend terpisah, `VITE_API_URL` perlu diarahkan langsung ke URL backend produksi.
+
 

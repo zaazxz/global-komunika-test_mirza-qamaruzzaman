@@ -475,6 +475,13 @@
                   "src": "",
                   "description": "File gambar opsional (jpg, jpeg, png, webp maks 2MB)",
                   "disabled": true
+                },
+                {
+                  "key": "image_url",
+                  "value": "https://example.com/produk.jpg",
+                  "description": "URL gambar opsional jika tidak upload file (nullable|url)",
+                  "type": "text",
+                  "disabled": true
                 }
               ]
             },
@@ -483,7 +490,7 @@
               "host": ["{{base_url}}"],
               "path": ["admin", "products"]
             },
-            "description": "Menambahkan produk baru menggunakan `multipart/form-data` (mendukung upload gambar opsional).\n\n**Otomatisasi Script:**\n- Menyimpan ID produk yang baru dibuat ke `{{admin_product_id}}` agar langsung bisa diuji pada endpoint Update dan Delete."
+            "description": "Menambahkan produk baru menggunakan `multipart/form-data` (mendukung upload file `image` atau URL gambar via `image_url`).\n\n**Otomatisasi Script:**\n- Menyimpan ID produk yang baru dibuat ke `{{admin_product_id}}` agar langsung bisa diuji pada endpoint Update dan Delete."
           }
         },
         {
@@ -528,7 +535,7 @@
               "host": ["{{base_url}}"],
               "path": ["admin", "products", "{{admin_product_id}}"]
             },
-            "description": "Memperbarui data produk berdasarkan `{{admin_product_id}}`. Jika ingin mengganti gambar menggunakan `multipart/form-data`, kirim via `POST` dengan menambahkan field `_method=PUT`."
+            "description": "Memperbarui data produk berdasarkan `{{admin_product_id}}`. Mendukung pembaruan gambar via file `image` (`POST` + `_method=PUT` dengan `multipart/form-data`) maupun `image_url`."
           }
         },
         {

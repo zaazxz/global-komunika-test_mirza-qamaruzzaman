@@ -6,13 +6,15 @@ Dokumen ini mencatat penggunaan AI coding assistant selama pengerjaan proyek **M
 
 ## 1. Tools AI yang Dipakai
 
-- **Antigravity IDE** (AI Coding Assistant) - digunakan untuk membantu *slicing* antarmuka frontend dari mockup desain, penyusunan dokumentasi API/Postman, serta integrasi state frontend ke backend REST API.
+- **Antigravity IDE** (AI Coding Assistant) - digunakan untuk membantu *slicing* antarmuka frontend dari mockup desain, penyusunan dokumentasi API/Postman, integrasi state frontend ke backend REST API, serta penyederhanaan kode agar cepat dipahami dan mudah dirawat.
 
 ---
 
-## 2. Alasan Penggunaan
+## 2. Alasan & Alur Penggunaan
 
-Bagian **frontend (UI slicing)**, yang mencakup 6 halaman utama beserta komponen interaktif seperti sidebar responsif, navbar, modal detail produk, modal CRUD admin, drawer keranjang, drawer detail pesanan, dan toast, membutuhkan waktu pengerjaan paling besar. Dengan bantuan AI untuk melakukan *slicing* cepat dan konsisten terhadap mockup, waktu pengerjaan dapat difokuskan lebih banyak pada integrasi API, validasi stok, dan alur checkout.
+Bagian **frontend (UI slicing)**, yang mencakup 6 halaman utama beserta komponen interaktif seperti sidebar responsif, navbar, modal detail produk, modal CRUD admin, drawer keranjang, drawer detail pesanan, dan toast, membutuhkan waktu pengerjaan paling besar. Dengan bantuan AI:
+1. **UI slicing diselesaikan terlebih dahulu** secara cepat dan konsisten sesuai mockup agar seluruh alur visual siap diuji.
+2. **Integrasi ke API & penyederhanaan kode** dilakukan setelah kontrak endpoint jelas (melalui Postman collection), dengan menjaga struktur kode tetap sederhana (`useState`, `useEffect`, `async function`, dan pemanggilan `axios` langsung di tiap halaman) supaya mudah dibaca dalam waktu singkat.
 
 ---
 
@@ -39,3 +41,13 @@ Catatan:
 4. Buat desain menggunakan Flexbox, jangan Grid.
 ```
 
+### Prompt 2 - Integrasi Frontend ke API, Fitur Gambar & Penyederhanaan Kode
+Digunakan untuk menghubungkan seluruh halaman frontend ke Laravel REST API (JWT Auth) sekaligus menjaga kode tetap sederhana dan mudah dibaca:
+
+```text
+Baca docs/postman/MiniShop.postman_collection.json untuk daftar endpoint dan kontrak API-nya, lalu integrasikan frontend ke backend:
+- Hubungkan CatalogPage (filter kategori, search, skeleton loading, error state), CheckoutPage (validasi form & error stok), InvoicePage, serta halaman Admin (CRUD produk dan manajemen status pesanan).
+- Simpan cart dan lastOrder di localStorage menggunakan Zustand persist agar tidak hilang saat refresh.
+- Pada modal produk admin, tambahkan preview gambar dan opsi upload file langsung atau input URL gambar.
+- Buat kode sesederhana mungkin agar mudah dibaca dalam waktu singkat: panggil axios langsung di dalam function masing-masing halaman dan store, hindari abstraksi atau tipe generik yang rumit.
+```
